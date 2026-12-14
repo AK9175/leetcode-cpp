@@ -3,12 +3,21 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$HERE/package.json")"
+PACKAGE_ONLY=0
+if [[ "${1:-}" == "--package-only" ]]; then
+    PACKAGE_ONLY=1
+elif [[ $# -gt 0 ]]; then
+    echo "usage: $0 [--package-only]" >&2
+    exit 2
+fi
 
 # Install the same analysis skill for both supported local CLIs.
+if [[ $PACKAGE_ONLY -eq 0 ]]; then
 for SKILL_ROOT in "$HOME/.claude/skills/leetcode-analysis" "$HOME/.codex/skills/leetcode-analysis"; do
     mkdir -p "$SKILL_ROOT"
     cp "$HERE/analysis-skill/SKILL.md" "$SKILL_ROOT/SKILL.md"
 done
+fi
 
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/extension"
@@ -37,4 +46,8 @@ XML
 rm -f "$HERE/leetcode-buttons.vsix"
 (cd "$TMP" && zip -qr "$HERE/leetcode-buttons.vsix" "[Content_Types].xml" extension.vsixmanifest extension)
 rm -rf "$TMP"
-code --install-extension "$HERE/leetcode-buttons.vsix" --force 2>/dev/null | tail -1
+if [[ $PACKAGE_ONLY -eq 0 ]]; then
+    code --install-extension "$HERE/leetcode-buttons.vsix" --force
+else
+    echo "Packaged $HERE/leetcode-buttons.vsix"
+fi

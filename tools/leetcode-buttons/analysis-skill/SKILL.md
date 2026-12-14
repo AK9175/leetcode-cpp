@@ -17,6 +17,11 @@ The report is shown in a lightweight Markdown viewer that does **not** render La
 - Write complexity in plain ASCII: `O(n^3 log n + k*n^2)`, `O(n^2)`, `k <= n/2`. Use `^` for exponents and `*` for multiplication.
 - Summations and similar may be written in words (e.g. "sum over L from 2 to n of ...") or left out; keep it readable as plain text.
 - Keep math inside backticks when it helps, e.g. `` `O(n^2)` ``.
+- Use headings, paragraphs, and bullet lists by default. For complexity, use labeled bullets for expected time, actual time, expected space, and actual space; this also reads correctly in older viewers.
+- If a table is needed elsewhere, keep each row on one line, put a delimiter row directly below its header, and leave blank lines before and after the table. Escape literal pipes inside cells as `\|`, including inside inline code.
+- Leave a blank line after each heading and before each list or fenced code block. Never wrap the whole report in a code fence.
+
+These rules live in `tools/leetcode-buttons/analysis-skill/SKILL.md`, the source copied to both CLI skill installations by `build.sh` and included directly by the analysis runner. Make persistent formatting changes here, rather than only editing a generated report or an installed skill copy.
 
 Return concise Markdown with these sections:
 

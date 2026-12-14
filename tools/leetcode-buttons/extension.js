@@ -96,12 +96,14 @@ function normalizeMath(text) {
 }
 
 function inlineHtml(value) {
-    let text = normalizeMath(value);
     const tokens = [];
     const protect = html => {
         tokens.push(html);
         return `\u0000${tokens.length - 1}\u0000`;
     };
+    // Code is literal: protect it before math/emphasis substitutions.
+    let text = normalizeMath(value.replace(/`([^`]+)`/g, (_, content) =>
+        protect(`<code>${escapeHtml(content)}</code>`)));
 
     text = text
         .replace(/([A-Za-z0-9)\]])\^\{([^{}]+)\}/g, (_, base, exponent) => `${base}${protect(`<sup>${escapeHtml(exponent)}</sup>`)}`)
@@ -123,13 +125,21 @@ function inlineHtml(value) {
     return text;
 }
 
+function tableCells(line) {
+    const cells = line.trim().split(/(?<!\\)\|/);
+    if (!cells[0].trim()) cells.shift();
+    if (cells.length && !cells[cells.length - 1].trim()) cells.pop();
+    return cells.map(cell => cell.trim().replace(/\\\|/g, '|'));
+}
+
 function markdownHtml(markdown) {
     const lines = markdown.replace(/^<!--.*-->\s*/m, '').split(/\r?\n/);
     let html = '';
     let inList = false;
     let inCode = false;
     let mathLines = null;
-    for (const raw of lines) {
+    for (let index = 0; index < lines.length; index++) {
+        const raw = lines[index];
         const trimmed = raw.trim();
         if (raw.trim().startsWith('```')) {
             html += inCode ? '</code></pre>' : '<pre><code>';
@@ -150,6 +160,27 @@ function markdownHtml(markdown) {
         if (trimmed === '\\[') {
             if (inList) { html += '</ul>'; inList = false; }
             mathLines = [];
+            continue;
+        }
+        // A table starts with a header and a matching delimiter row.
+        const headers = tableCells(raw);
+        const separators = tableCells(lines[index + 1] || '');
+        if (raw.includes('|') && headers.length > 0 &&
+            headers.length === separators.length &&
+            separators.every(cell => /^:?-{3,}:?$/.test(cell))) {
+            if (inList) { html += '</ul>'; inList = false; }
+            const alignment = separators.map(cell => cell.startsWith(':') ?
+                (cell.endsWith(':') ? 'center' : 'left') :
+                (cell.endsWith(':') ? 'right' : 'left'));
+            const row = (cells, tag) => '<tr>' + headers.map((_, column) =>
+                `<${tag} style="text-align:${alignment[column]}">${inlineHtml(cells[column] || '')}</${tag}>`
+            ).join('') + '</tr>';
+            html += '<div class="table-scroll"><table><thead>' + row(headers, 'th') + '</thead><tbody>';
+            index++;
+            while (index + 1 < lines.length && lines[index + 1].trim() && lines[index + 1].includes('|')) {
+                html += row(tableCells(lines[++index]), 'td');
+            }
+            html += '</tbody></table></div>';
             continue;
         }
         const line = inlineHtml(raw);
@@ -190,6 +221,10 @@ header { position: sticky; top: 0; background: var(--vscode-editor-background); 
 h1,h2,h3 { font-weight: 600; } h1 { font-size: 1.35em; } h2 { margin-top: 26px; font-size: 1.1em; }
 code { background: var(--vscode-textCodeBlock-background); padding: 1px 4px; border-radius: 3px; }
 pre { padding: 12px; overflow: auto; background: var(--vscode-textCodeBlock-background); }
+.table-scroll { overflow-x: auto; margin: 12px 0; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid var(--vscode-panel-border); padding: 8px 12px; vertical-align: top; }
+th { background: var(--vscode-textCodeBlock-background); }
 .math { margin: 10px 0; padding: 8px 12px; overflow-x: auto; font-family: var(--vscode-editor-font-family, monospace); background: var(--vscode-textCodeBlock-background); border-radius: 4px; }
 button { float: right; color: var(--vscode-button-foreground); background: var(--vscode-button-background); border: 0; padding: 5px 12px; cursor: pointer; border-radius: 3px; }
 </style></head><body><header><button id="close">Close</button><strong>${escapeHtml(title)} · ${escapeHtml(provider)}</strong></header>${markdownHtml(markdown)}

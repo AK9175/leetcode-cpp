@@ -62,8 +62,16 @@ else
 fi
 
 PROMPT="$(cat "$PROMPT_FILE")"
+SKILL_FILE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/analysis-skill/SKILL.md"
+SKILL_TEXT="$(cat "$SKILL_FILE")"
 BENCHMARK_TEXT="$(cat "$BENCHMARK")"
 FULL_PROMPT="$PROMPT
+
+Apply the bundled leetcode-analysis skill below. For this report, its formatting rules take precedence over any older installed copy.
+
+--- bundled skill ---
+$SKILL_TEXT
+--- end bundled skill ---
 
 The release-like benchmark output is below. Use it only for measured runtime and peak memory; do not treat it as proof of asymptotic complexity.
 
